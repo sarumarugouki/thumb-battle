@@ -1,0 +1,26 @@
+name = "thumb-battle"
+main = "worker/index.mjs"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+ALLOWED_ORIGINS = "https://sarumarugouki.github.io"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+[[ratelimits]]
+name = "ENTRY_LIMIT"
+namespace_id = "85241"
+simple = { limit = 12, period = 60 }
+
+[[ratelimits]]
+name = "EDGE_ENTRY_LIMIT"
+namespace_id = "85242"
+simple = { limit = 360, period = 60 }
