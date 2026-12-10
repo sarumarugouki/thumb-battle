@@ -1,0 +1,110 @@
+#game-modes, .online-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#game-modes {
+  padding: 0 16px 12px;
+}
+#game-modes [aria-pressed="true"] {
+  background: #edc68a;
+  color: #222;
+}
+#online-mode h1 {
+  margin: 0 0 16px;
+  font-size: 1.35rem;
+}
+#online-mode input:not([type="checkbox"]) {
+  padding: 10px;
+  min-width: 0;
+  border: 1px solid #697789;
+  border-radius: 8px;
+  font: inherit;
+  color: white;
+  background: #10151c;
+}
+#online-entry {
+  display: grid;
+  gap: 8px;
+  max-width: 440px;
+}
+#online-entry button, #online-lock { font-weight: bold; }
+#online-entry #online-code { width: 8em; }
+#online-status:not(:empty), #online-turn {
+  padding: 12px;
+  border-radius: 8px;
+  background: #10151c;
+}
+#online-room-code {
+  color: #edc68a;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .08em;
+}
+.online-invite { flex-wrap: wrap; }
+#online-invite-url { width: 100%; margin-top: 8px; }
+#online-players {
+  padding: 0;
+  list-style: none;
+}
+#online-players li {
+  padding: 7px 0;
+  overflow-wrap: anywhere;
+}
+#online-arena {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: 320px;
+  background: repeating-linear-gradient(2deg, transparent 0 23px, #56351b22 24px 26px),
+    linear-gradient(100deg, #84603e, #b28a60, #87603b);
+}
+#online-opponents {
+  position: absolute;
+  inset: 5px 6px auto;
+  display: flex;
+  justify-content: space-around;
+  align-items: start;
+}
+.online-opponent { flex: 1; min-width: 0; text-align: center; }
+.online-opponent span {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 4px #321;
+}
+.online-opponent div { display: flex; justify-content: center; }
+.online-opponent .hand {
+  width: min(45%, 78px);
+  height: 112px;
+}
+.online-opponent .gone { transform: translateY(-180px); }
+#online-hands { bottom: -25px; }
+#online-hands .hand { width: min(31%, 125px); height: 162px; }
+#online-message {
+  position: absolute;
+  top: 39%;
+  width: 100%;
+  z-index: 1;
+  text-align: center;
+  text-shadow: 0 2px 5px #321;
+}
+#online-call { font-size: 1.65rem; font-weight: bold; }
+#online-choice {
+  display: grid;
+  grid-template-columns: 1fr minmax(5rem, auto);
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+#online-lock { grid-column: 1 / -1; }
+#online-room + label { display: inline-block; margin-top: 12px; }
+@media (max-width: 430px) {
+  #online-arena { height: 265px; }
+  .online-opponent .hand { height: 83px; }
+  #online-hands .hand { height: 126px; }
+  #online-mode { padding: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #online-arena .hand, #online-arena .thumb { transition: none; }
+}
