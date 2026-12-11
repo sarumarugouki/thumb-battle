@@ -3,6 +3,8 @@ import { productionOrigin } from './online-config.mjs';
 const find = suffix => document.getElementById('online-' + suffix);
 const storageKey = 'thumb-battle-online-v1';
 const invite = new URL(location.href).searchParams.get('room');
+const validInvite = /^[0-9]{6}$/.test(invite ?? '');
+const byId = id => document.getElementById(id);
 const local = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 const endpoint = local ? 'http://127.0.0.1:8787' : productionOrigin;
 const errors = {
@@ -39,16 +41,35 @@ function status(text = '') {
   find('status').textContent = text;
 }
 
-function mode(enabled) {
-  if (online === enabled) return;
-  online = enabled;
-  document.getElementById('pc-mode').hidden = enabled;
-  document.getElementById('level').hidden = enabled;
-  document.getElementById('pc-mode-button').setAttribute('aria-pressed', !enabled);
-  find('mode-button').setAttribute('aria-pressed', enabled);
-  find('mode').hidden = !enabled;
-  if (enabled && !endpoint) status('オンライン対戦は公開準備中です。');
-  else if (enabled && session && !socket && !retryTimer) connect();
+function showScreen(screen, focus = true) {
+  online = screen === 'online';
+  byId('title-screen').hidden = screen !== 'title';
+  byId('game-shell').hidden = screen === 'title';
+  byId('pc-mode').hidden = screen !== 'pc';
+  byId('toolbar-name').textContent = online ? 'オンライン対戦' : 'PC対戦';
+  byId('reset').hidden = screen !== 'pc';
+  find('mode').hidden = !online;
+  if (screen === 'pc') window.reset();
+  if (online) {
+    if (!endpoint) status('オンライン対戦は公開準備中です。');
+    else if (session && !socket && !retryTimer) connect();
+  }
+  render();
+  if (focus) byId(screen === 'title' ? 'start-game' : 'title-back').focus({ preventScroll: true });
+}
+
+function updateDifficulty() {
+  byId('difficulty').hidden = byId('mode-online').checked;
+}
+
+function setSound(enabled, remember = false) {
+  for (const id of ['title-sound', 'sound']) {
+    byId(id).checked = enabled;
+    byId(id + '-state').textContent = enabled ? 'ON' : 'OFF';
+  }
+  if (remember) {
+    try { localStorage.setItem('thumb-battle-sound', String(enabled)); } catch { /* Storage can be disabled. */ }
+  }
 }
 
 function inviteUrl(code) {
@@ -60,7 +81,8 @@ function inviteUrl(code) {
 }
 
 function renderConnection() {
-  find('entry').hidden = !!session;
+  find('landing').hidden = !!session;
+  find('leave').hidden = !online || !session;
   find('room').hidden = !session;
   find('create').disabled = !endpoint || entering;
   find('join').disabled = !endpoint || entering;
@@ -224,21 +246,33 @@ function arena(showReveal) {
     insertHands(find('hands'), state.you, false);
     find('opponents').replaceChildren(...order.map(id => {
       const seat = document.createElement('div');
-      const name = document.createElement('span');
+      const label = document.createElement('div');
+      const name = document.createElement('div');
+      const details = document.createElement('div');
       const hands = document.createElement('div');
       seat.className = 'online-opponent';
+      label.className = 'seat-label';
+      name.className = 'seat-name';
+      hands.className = 'seat-hands';
       name.textContent = state.players.find(player => player.id === id).name;
+      label.append(name, details);
       insertHands(hands, id, true);
-      seat.append(name, hands);
+      seat.append(label, hands);
       return seat;
     }));
   }
   for (const player of state.players) {
     const ownSeat = player.id === state.you;
-    const holder = ownSeat ? find('hands') : find('opponents').children[order.indexOf(player.id)].lastChild;
+    const seat = ownSeat ? null : find('opponents').children[order.indexOf(player.id)];
+    const holder = ownSeat ? find('hands') : seat.lastChild;
+    const details = ownSeat ? find('own-status') : seat.firstChild.lastChild;
     const showing = state.phase === 'reveal' && showReveal < 1800;
     const hands = showing ? state.reveal.hands[player.id] ?? player.hands : player.hands;
     const raised = showing && showReveal >= 1100 ? state.reveal.choices[player.id] ?? 0 : 0;
+    const count = player.rank && !showing ? player.rank + '位' : '●'.repeat(hands) + '○'.repeat(2 - hands);
+    const detail = (ownSeat ? 'YOU ' : '') + count +
+      (player.left ? ' 退出' : !player.connected ? ' 切断中' : player.ready ? ' 確定' : '');
+    if (details.textContent !== detail) details.textContent = detail;
     Array.from(holder.children).forEach((element, index) => {
       element.classList.toggle('gone', index >= hands || player.forfeited && !showing);
       element.classList.toggle('up', index < raised);
@@ -253,17 +287,18 @@ function updateClock() {
   let call = 'READY?';
   let result = '';
   let turnText = '';
+  let timeText = '';
   if (state.phase === 'turn') {
     const declarer = state.players.find(player => player.id === state.declarer);
-    turnText = (declarer.id === state.you ? 'あなたのターン' : declarer.name + 'のターン') +
-      ' ／ 残り ' + Math.ceil(remaining / 1000) + ' 秒';
+    turnText = declarer.id === state.you ? 'あなたのターン' : declarer.name + 'のターン';
+    timeText = '残り ' + Math.ceil(remaining / 1000) + ' 秒';
     if (!remaining) find('lock').disabled = true;
   } else if (state.phase === 'reveal') {
     const { declaration, total, hit, declarer } = state.reveal;
     const revealKey = state.match + ':' + state.round;
     if (announced !== revealKey) {
       announced = revealKey;
-      if (elapsed < 900 && find('sound').checked) {
+      if (elapsed < 900 && byId('sound').checked) {
         try {
           const voice = new SpeechSynthesisUtterance('いっせーのーせ' + (declaration === null ? '' : '、' + declaration));
           voice.lang = 'ja-JP';
@@ -285,7 +320,7 @@ function updateClock() {
     result = winner && !winner.forfeited ? '1位 ' + winner.name : '';
     turnText = '対戦終了';
   }
-  for (const [id, text] of [['call', call], ['result', result], ['turn', turnText]]) {
+  for (const [id, text] of [['call', call], ['result', result], ['turn', turnText], ['time', timeText]]) {
     if (find(id).textContent !== text) find(id).textContent = text;
   }
   arena(elapsed);
@@ -294,6 +329,10 @@ function updateClock() {
 function render() {
   renderConnection();
   const inGame = state && state.phase !== 'lobby';
+  const active = state?.phase === 'turn' || state?.phase === 'reveal';
+  find('mode').toggleAttribute('data-active', active);
+  find('invite').hidden = !!inGame;
+  find('players').hidden = active;
   const isConnected = socket?.readyState === WebSocket.OPEN && !!state;
   find('game').hidden = !inGame;
   find('choice').hidden = true;
@@ -325,7 +364,7 @@ function render() {
     find('lock').textContent = me.ready ? '確定済み' : '選択を確定';
     options(find('thumbs'), 0, me.hands, find('thumbs').value);
     const isDeclarer = state.declarer === me.id;
-    find('guess').hidden = find('guess-label').hidden = !isDeclarer;
+    find('guess-label').hidden = !isDeclarer;
     if (isDeclarer) {
       const thumbs = Number(find('thumbs').value);
       const others = state.players.filter(p => p.id !== me.id && !p.rank);
@@ -336,8 +375,27 @@ function render() {
   updateClock();
 }
 
-find('mode-button').onclick = () => mode(true);
-document.getElementById('pc-mode-button').onclick = () => mode(false);
+byId('game-modes').onchange = updateDifficulty;
+byId('start-game').onclick = () => showScreen(byId('mode-online').checked ? 'online' : 'pc');
+byId('title-back').onclick = () => {
+  window.stopPc();
+  try { speechSynthesis.cancel(); } catch { /* Speech synthesis is optional. */ }
+  showScreen('title');
+};
+const settings = byId('settings');
+byId('settings-open').onclick = () => settings.showModal();
+byId('reset').onclick = () => {
+  settings.close();
+  window.reset();
+};
+for (const id of ['title-sound', 'sound']) {
+  byId(id).onchange = event => {
+    setSound(event.target.checked, true);
+    if (!event.target.checked) {
+      try { speechSynthesis.cancel(); } catch { /* Speech synthesis is optional. */ }
+    }
+  };
+}
 find('create').onclick = () => enter('create');
 find('entry').onsubmit = event => { event.preventDefault(); enter('join'); };
 find('start').onclick = () => send('start');
@@ -365,10 +423,14 @@ find('copy').onclick = async () => {
   }
 };
 
-if (invite && /^[0-9]{6}$/.test(invite)) {
+if (validInvite) {
   find('code').value = invite;
   if (session && session.code !== invite) saveSession(null);
 }
-render();
-if (session || invite && /^[0-9]{6}$/.test(invite)) mode(true);
+if (session || validInvite) byId('mode-online').checked = true;
+updateDifficulty();
+let soundEnabled = true;
+try { soundEnabled = localStorage.getItem('thumb-battle-sound') !== 'false'; } catch { /* Storage can be disabled. */ }
+setSound(soundEnabled);
+showScreen(session ? 'online' : 'title', false);
 setInterval(updateClock, 200);
