@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addPlayer, advance, createRoom, play, RECONNECT_MS, snapshot } from '../worker/game.mjs';
+import { addPlayer, advance, createRoom, play, CONFIRM_MS, RECONNECT_MS, TURN_MS, snapshot } from '../worker/game.mjs';
 
 function setup(count) {
   const room = createRoom('001234', 0);
@@ -90,4 +90,108 @@ test('empty rooms expire and capacity is limited to four', () => {
   for (let n = 0; n < 4; n++) assert(addPlayer(room, { id: String(n) }, 0));
   assert.equal(addPlayer(room, { id: '4' }, 0), false);
   assert.equal(advance(room, RECONNECT_MS), 'expired');
+});
+
+function reviewRoom(count = 3, legacy = false) {
+  const room = createRoom('002345', 0);
+  for (let index = 0; index < count; index++) {
+    addPlayer(room, { id: String(index), confirmProtocol: !legacy || index !== count - 1 }, 0);
+    room.players.at(-1).reconnectBy = null;
+  }
+  assert.equal(play(room, room.players[0], { type: 'start', match: 0 }, 0), null);
+  return room;
+}
+
+function act(room, player, type, now, fields = {}) {
+  return play(room, player, { type, match: room.match, round: room.round, ...fields }, now);
+}
+
+function chooseAll(room, now) {
+  const players = room.players.filter(player => !player.rank);
+  for (const player of players) {
+    const fields = { thumbs: 1 };
+    if (player.id === room.declarer) fields.guess = players.length;
+    assert.equal(act(room, player, 'choose', now, fields), null);
+  }
+  assert.equal(room.phase, 'reveal');
+  const at = room.deadline;
+  assert.equal(advance(room, at), 'changed');
+  return at;
+}
+
+for (const count of [2, 3, 4]) test(count + ' players confirm each result, including the winning round', () => {
+  const room = reviewRoom(count);
+  let now = 1;
+  while (room.phase === 'turn') {
+    now = chooseAll(room, now);
+    const round = room.round;
+    assert.equal(room.phase, 'confirm');
+    assert.equal(room.deadline, now + CONFIRM_MS);
+    assert.equal(snapshot(room, '0', now).reveal.hit, true);
+    assert.equal(act(room, room.players[0], 'confirm', now, { round: round - 1 }), 'phase');
+    assert.equal(act(room, room.players[0], 'confirm', now, { match: room.match - 1 }), 'phase');
+    assert.equal(act(room, room.players[0], 'choose', now, { thumbs: 0 }), 'phase');
+    assert.equal(act(room, room.players[0], 'confirm', now), null);
+    assert.equal(act(room, room.players[0], 'confirm', now), 'confirmed');
+    assert.deepEqual(snapshot(room, '0', now).confirmation, { count: 1, total: count, eligible: true, confirmed: true });
+    assert.equal(advance(room, now + 15_000), 'same');
+    assert.equal(room.round, round);
+    now += 15_000;
+    for (const player of room.players.slice(1)) assert.equal(act(room, player, 'confirm', now), null);
+    if (room.phase === 'turn') {
+      assert.equal(room.round, round + 1);
+      assert.equal(room.deadline, now + TURN_MS);
+      assert.equal(snapshot(room, '0', now).reveal, null);
+    }
+  }
+  assert.equal(room.phase, 'finished');
+  assert.deepEqual(room.players.map(player => player.rank), room.players.map((_, index) => index + 1));
+  assert.equal(act(room, room.players[0], 'start', now), null);
+  assert.equal(room.match, 2);
+  assert.equal(act(room, room.players[0], 'confirm', now, { match: 1 }), 'phase');
+});
+
+test('a confirmation timeout keeps the reserved seat available for reconnect', () => {
+  const room = reviewRoom();
+  const [host, guest, last] = room.players;
+  const now = chooseAll(room, 1);
+  guest.reconnectBy = now + RECONNECT_MS;
+  assert.equal(act(room, host, 'confirm', now), null);
+  assert.equal(act(room, last, 'confirm', now), null);
+  assert.equal(act(room, guest, 'confirm', now), 'ineligible');
+  assert.equal(advance(room, now + CONFIRM_MS - 1), 'same');
+  assert.equal(act(room, guest, 'confirm', now + CONFIRM_MS), 'phase');
+  assert.equal(advance(room, now + CONFIRM_MS), 'changed');
+  assert.equal(room.phase, 'turn');
+  assert.equal(guest.forfeited, false);
+  assert.equal(guest.reconnectBy, now + RECONNECT_MS);
+});
+
+test('confirmation survives reconnection, and an explicit exit removes the remaining waiter', () => {
+  const room = reviewRoom();
+  const [host, guest, last] = room.players;
+  const now = chooseAll(room, 1);
+  act(room, host, 'confirm', now);
+  act(room, guest, 'confirm', now);
+  guest.reconnectBy = now + RECONNECT_MS;
+  assert.equal(snapshot(room, guest.id, now).confirmation.confirmed, true);
+  guest.reconnectBy = null;
+  assert.equal(act(room, guest, 'confirm', now), 'confirmed');
+  assert.equal(act(room, last, 'leave', now + 1), null);
+  assert.equal(last.forfeited, true);
+  assert.equal(room.round, 2);
+  assert.equal(room.deadline, now + 1 + TURN_MS);
+});
+
+test('mixed rooms keep legacy timing, and old clients can read an active confirmation', () => {
+  const mixed = reviewRoom(2, true);
+  const at = chooseAll(mixed, 1);
+  assert.equal(mixed.phase, 'turn');
+  assert.equal(mixed.deadline, at + TURN_MS);
+  const room = reviewRoom(2);
+  const reviewingAt = chooseAll(room, 1);
+  const legacy = snapshot(room, '0', reviewingAt, false);
+  assert.equal(legacy.phase, 'reveal');
+  assert.equal(legacy.deadline, reviewingAt);
+  assert.equal(legacy.confirmation, null);
 });

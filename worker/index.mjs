@@ -45,7 +45,7 @@ function randomCode() {
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
-    if (pathname === '/health' && request.method === 'GET') return json({ ok: true, protocol: 1 });
+    if (pathname === '/health' && request.method === 'GET') return json({ ok: true, protocol: 2 });
     const origin = request.headers.get('Origin');
     if (!origin || !env.ALLOWED_ORIGINS.split(',').map(value => value.trim()).includes(origin)) {
       return json({ error: 'origin' }, 403);
@@ -138,10 +138,12 @@ export class Room extends DurableObject {
     // Register the replacement before closing the old socket so it keeps the same seat.
     const previous = this.ctx.getWebSockets(id);
     this.ctx.acceptWebSocket(server, [id]);
-    server.serializeAttachment({ id, window: 0, count: 0 });
+    const confirmProtocol = new URL(request.url).searchParams.get('confirm') === '1';
+    server.serializeAttachment({ id, window: 0, count: 0, confirmProtocol });
     for (const socket of previous) socket.close(4001, 'Replaced');
-    if (player.reconnectBy) {
+    if (player.reconnectBy || Boolean(player.confirmProtocol) !== confirmProtocol) {
       player.reconnectBy = null;
+      player.confirmProtocol = confirmProtocol;
       await this.persist();
     }
     this.broadcast();
@@ -261,9 +263,10 @@ export class Room extends DurableObject {
   broadcast() {
     const now = Date.now();
     for (const socket of this.ctx.getWebSockets()) {
-      const id = socket.deserializeAttachment()?.id;
+      const connection = socket.deserializeAttachment();
+      const id = connection?.id;
       if (this.room.players.some(player => player.id === id && !player.left)) {
-        this.send(socket, snapshot(this.room, id, now));
+        this.send(socket, snapshot(this.room, id, now, connection.confirmProtocol === true));
       } else if (socket.readyState === 1) {
         socket.close(4004, 'Session ended');
       }

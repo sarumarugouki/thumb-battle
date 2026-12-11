@@ -1,5 +1,6 @@
 export const TURN_MS = 15_000;
 export const REVEAL_MS = 2_800;
+export const CONFIRM_MS = 30_000;
 export const RECONNECT_MS = 60_000;
 export const IDLE_MS = 30 * 60_000;
 
@@ -32,11 +33,14 @@ function openTurn(room, now) {
   room.round++;
   room.choices = {};
   room.reveal = null;
+  delete room.confirmed;
   room.deadline = now + TURN_MS;
 }
 
 function start(room, now) {
   room.players = room.players.filter(live);
+  // Keep the same protocol for the whole match, even on reconnect.
+  room.manualConfirmation = room.players.every(player => player.confirmProtocol);
   for (const player of room.players) {
     Object.assign(player, { hands: 2, rank: null, idle: 0, forfeited: false });
   }
@@ -91,13 +95,33 @@ function reveal(room, now) {
   for (const player of players) {
     if (player.idle >= 3) forfeit(room, player);
   }
-  room.reveal = { declaration, total, hit, hands, choices, declarer: room.declarer };
+  room.reveal = { declaration, total, hit, hands, choices, declarer: room.declarer, startedAt: now };
   room.phase = 'reveal';
   room.deadline = now + REVEAL_MS;
 }
 
+function confirmationPlayers(room) {
+  return room.players.filter(player => !player.left && !player.forfeited);
+}
+
+function nextTurnOrFinish(room, now) {
+  delete room.confirmed;
+  if (rankLast(room, now)) return;
+  room.declarer = nextPlayer(room);
+  openTurn(room, now);
+}
+
+function finishConfirmation(room, now) {
+  if (room.phase !== 'confirm') return false;
+  if (now < room.deadline && !confirmationPlayers(room).every(player => room.confirmed.includes(player.id))) {
+    return false;
+  }
+  nextTurnOrFinish(room, now);
+  return true;
+}
+
 export function removePlayer(room, player, now) {
-  const playing = room.phase === 'turn' || room.phase === 'reveal';
+  const playing = ['turn', 'reveal', 'confirm'].includes(room.phase);
   if (room.phase === 'lobby') {
     room.players = room.players.filter(member => member !== player);
   } else {
@@ -129,12 +153,17 @@ export function advance(room, now) {
     }
   }
   if (!room.players.some(player => !player.left)) return 'expired';
-  if (room.deadline && room.deadline <= now) {
+  if (room.phase === 'confirm') {
+    changed = finishConfirmation(room, now) || changed;
+  } else if (room.deadline && room.deadline <= now) {
     if (room.phase === 'turn') {
       reveal(room, now);
-    } else if (!rankLast(room, now)) {
-      room.declarer = nextPlayer(room);
-      openTurn(room, now);
+    } else if (room.manualConfirmation && confirmationPlayers(room).length) {
+      room.phase = 'confirm';
+      room.confirmed = [];
+      room.deadline = now + CONFIRM_MS;
+    } else {
+      nextTurnOrFinish(room, now);
     }
     changed = true;
   }
@@ -150,6 +179,7 @@ export function play(room, player, message, now) {
   if (!message || typeof message !== 'object' || Array.isArray(message)) return 'invalid';
   if (message.type === 'leave') {
     removePlayer(room, player, now);
+    if (room.players.some(member => !member.left)) finishConfirmation(room, now);
     return null;
   }
   if (message.type === 'start') {
@@ -159,6 +189,15 @@ export function play(room, player, message, now) {
       return 'players';
     }
     start(room, now);
+    return null;
+  }
+  if (message.type === 'confirm') {
+    if (room.phase !== 'confirm' || now >= room.deadline ||
+        message.match !== room.match || message.round !== room.round) return 'phase';
+    if (player.left || player.forfeited || player.reconnectBy) return 'ineligible';
+    if (room.confirmed.includes(player.id)) return 'confirmed';
+    room.confirmed.push(player.id);
+    finishConfirmation(room, now);
     return null;
   }
   if (message.type !== 'choose') return 'invalid';
@@ -180,11 +219,22 @@ export function play(room, player, message, now) {
   return null;
 }
 
-export function snapshot(room, viewer, now) {
+export function snapshot(room, viewer, now, confirmProtocol = true) {
+  const reviewing = room.phase === 'confirm';
+  const legacyReview = reviewing && !confirmProtocol;
+  const participants = reviewing && confirmProtocol ? confirmationPlayers(room) : [];
   return {
-    type: 'state', code: room.code, you: viewer, host: room.host, phase: room.phase,
-    match: room.match, round: room.round, declarer: room.declarer, deadline: room.deadline,
-    now, reveal: room.phase === 'reveal' || room.phase === 'finished' ? room.reveal : null,
+    type: 'state', code: room.code, you: viewer, host: room.host,
+    phase: legacyReview ? 'reveal' : room.phase,
+    match: room.match, round: room.round, declarer: room.declarer,
+    deadline: legacyReview ? room.reveal.startedAt + REVEAL_MS : room.deadline,
+    now, reveal: ['reveal', 'confirm', 'finished'].includes(room.phase) ? room.reveal : null,
+    confirmation: reviewing && confirmProtocol ? {
+      total: participants.length,
+      count: participants.filter(player => room.confirmed.includes(player.id)).length,
+      eligible: participants.some(player => player.id === viewer),
+      confirmed: room.confirmed.includes(viewer)
+    } : null,
     players: room.players.map(player => ({
       id: player.id, name: player.name, hands: player.hands, rank: player.rank,
       left: !!player.left, connected: live(player), forfeited: !!player.forfeited,
