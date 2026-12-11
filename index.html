@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#10151c">
-  <title>THUMB BATTLE Ver.4.2</title>
-  <link rel="stylesheet" href="./online-v42.css">
+  <title>THUMB BATTLE Ver.4.3</title>
+  <link rel="stylesheet" href="./online-v43.css">
 </head>
 <body>
 <main id="app">
@@ -14,16 +14,16 @@
       <div id="title-art" class="arena" aria-hidden="true"></div>
       <div class="title-content">
         <h1 id="game-title" tabindex="-1">THUMB <span>BATTLE</span></h1>
-        <p class="version">Ver.4.2</p>
+        <p class="version">Ver.4.3</p>
         <fieldset id="game-modes">
           <legend>対戦モード</legend>
           <div class="mode-options">
-            <label><input type="radio" name="mode" id="mode-pc" value="pc" checked><span>PC対戦</span></label>
+            <label><input type="radio" name="mode" id="mode-pc" value="pc" checked><span>COM対戦</span></label>
             <label><input type="radio" name="mode" id="mode-online" value="online"><span>オンライン対戦</span></label>
           </div>
         </fieldset>
         <div id="difficulty" class="setting-row">
-          <label for="level">PCの難易度</label>
+          <label for="level">COMの強さ</label>
           <select id="level">
             <option value="easy">EASY</option>
             <option value="normal" selected>NORMAL</option>
@@ -44,7 +44,7 @@
       <button type="button" id="settings-open" aria-label="設定" aria-haspopup="dialog">⚙</button>
     </header>
 
-    <section id="pc-mode" aria-label="PC対戦" hidden>
+    <section id="pc-mode" aria-label="COM対戦" hidden>
       <div id="arena" class="arena">
         <div class="arena-hud">
           <span id="cs"></span><small id="round"></small><span id="ys"></span>
@@ -52,8 +52,11 @@
         <div id="pc" class="hands"></div>
         <div id="message" class="arena-message" aria-live="polite">
           <span id="bar"></span>
-          <div id="msg" class="arena-call"></div>
-          <div id="pc-number" class="declaration-number" hidden></div>
+          <div class="arena-round">
+            <div id="pc-number" class="declaration-number" hidden></div>
+            <div id="msg" class="arena-call"></div>
+            <div id="pc-winner" class="round-winner"></div>
+          </div>
         </div>
         <div id="you" class="hands"></div>
         <div id="confetti" aria-hidden="true"></div>
@@ -69,7 +72,7 @@
             <div id="guess-label">② 全員の親指の合計を宣言</div>
             <div class="choice-row" id="guess" role="group" aria-labelledby="guess-label"></div>
           </div>
-          <div id="notice" hidden>PCが数字を宣言します。①だけ選んでください。</div>
+          <div id="notice" hidden>COMが数字を宣言します。①だけ選んでください。</div>
         </div>
         <button type="button" id="play" class="primary"></button>
         <button type="button" id="pc-confirm" class="primary" hidden>確認・次へ</button>
@@ -109,8 +112,10 @@
             </div>
             <div id="online-opponents"></div>
             <div id="online-message" class="arena-message" aria-live="polite">
-              <div id="online-call" class="arena-call"></div>
-              <div id="online-number" class="declaration-number" hidden></div>
+              <div class="arena-round">
+                <div id="online-number" class="declaration-number" hidden></div>
+                <div id="online-call" class="arena-call"></div>
+              </div>
             </div>
             <div id="online-hands" class="hands"></div>
             <small id="online-own-status"></small>
@@ -141,7 +146,7 @@
   <label class="sound-toggle"><input type="checkbox" id="sound" checked> <span>音声 <span id="sound-state">ON</span></span></label>
   <button type="button" id="reset">最初からやり直す</button>
 </dialog>
-<script src="./pc-v42.js"></script>
-<script type="module" src="./online-v42.mjs"></script>
+<script src="./pc-v43.js"></script>
+<script type="module" src="./online-v43.mjs"></script>
 </body>
 </html>
