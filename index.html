@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#10151c">
-  <title>THUMB BATTLE Ver.4.1</title>
-  <link rel="stylesheet" href="./online.css?v=4.1">
+  <title>THUMB BATTLE Ver.4.2</title>
+  <link rel="stylesheet" href="./online-v42.css">
 </head>
 <body>
 <main id="app">
@@ -14,7 +14,7 @@
       <div id="title-art" class="arena" aria-hidden="true"></div>
       <div class="title-content">
         <h1 id="game-title" tabindex="-1">THUMB <span>BATTLE</span></h1>
-        <p class="version">Ver.4.1</p>
+        <p class="version">Ver.4.2</p>
         <fieldset id="game-modes">
           <legend>対戦モード</legend>
           <div class="mode-options">
@@ -53,7 +53,7 @@
         <div id="message" class="arena-message" aria-live="polite">
           <span id="bar"></span>
           <div id="msg" class="arena-call"></div>
-          <small id="result" class="arena-result"></small>
+          <div id="pc-number" class="declaration-number" hidden></div>
         </div>
         <div id="you" class="hands"></div>
         <div id="confetti" aria-hidden="true"></div>
@@ -72,6 +72,7 @@
           <div id="notice" hidden>PCが数字を宣言します。①だけ選んでください。</div>
         </div>
         <button type="button" id="play" class="primary"></button>
+        <button type="button" id="pc-confirm" class="primary" hidden>確認・次へ</button>
       </div>
     </section>
 
@@ -109,7 +110,7 @@
             <div id="online-opponents"></div>
             <div id="online-message" class="arena-message" aria-live="polite">
               <div id="online-call" class="arena-call"></div>
-              <small id="online-result" class="arena-result"></small>
+              <div id="online-number" class="declaration-number" hidden></div>
             </div>
             <div id="online-hands" class="hands"></div>
             <small id="online-own-status"></small>
@@ -119,6 +120,11 @@
               <label for="online-thumbs">① 上げる親指<select id="online-thumbs"></select></label>
               <label for="online-guess" id="online-guess-label">② 合計の宣言<select id="online-guess"></select></label>
               <button type="button" id="online-lock" class="primary">選択を確定</button>
+            </div>
+            <div id="online-review" hidden>
+              <p id="online-confirm-progress" role="status"></p>
+              <button type="button" id="online-confirm" class="primary">確認・次へ</button>
+              <p id="online-confirm-wait" role="status"></p>
             </div>
           </div>
         </div>
@@ -135,7 +141,7 @@
   <label class="sound-toggle"><input type="checkbox" id="sound" checked> <span>音声 <span id="sound-state">ON</span></span></label>
   <button type="button" id="reset">最初からやり直す</button>
 </dialog>
-<script src="./pc.js?v=4.1"></script>
-<script type="module" src="./online.mjs?v=4.1"></script>
+<script src="./pc-v42.js"></script>
+<script type="module" src="./online-v42.mjs"></script>
 </body>
 </html>
