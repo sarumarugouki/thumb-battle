@@ -1,27 +1,38 @@
-name: Verify v4.4 invite flow
+name: Verify published v4.4
 on:
   push:
     branches: [verify/ver4.4]
 permissions:
   contents: read
 jobs:
-  browser:
+  published:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm install --no-save playwright wrangler@4.172.1
+      - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium
-      - name: Test invitation and matches
-        shell: bash
+      - name: Wait for the published page and assets
         run: |
-          node --test test/game.test.mjs
-          node --check online-v44.mjs
-          npx wrangler dev --local --port 8787 --var ALLOWED_ORIGINS:http://127.0.0.1:8080 > /tmp/thumb-worker.log 2>&1 &
-          python3 -m http.server 8080 --bind 127.0.0.1 >/tmp/thumb-page.log 2>&1 &
-          trap 'cat /tmp/thumb-worker.log' EXIT
-          curl --retry 20 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:8787/health
-          node --test test/invite-v44.cjs
+          node --input-type=module <<'JS'
+          import { setTimeout as delay } from 'node:timers/promises';
+          const page = 'https://sarumarugouki.github.io/thumb-battle/';
+          for (let n=0; n<24; ++n) {
+            const checks = await Promise.all([['','THUMB BATTLE Ver.4.4'],['online-v44.mjs','navigator.share'],['online-v44.css','#invite-screen'],['pc-v43.js','showWinner']].map(async ([file,marker])=>{
+              try {
+                const r=await fetch(page+file+'?probe='+Date.now(),{signal:AbortSignal.timeout(8000)});
+                return r.ok && (await r.text()).includes(marker);
+              } catch { return false; }
+            }));
+            if(checks.every(Boolean)) { console.log('Ver.4.4 HTML and all public assets are live'); process.exit(0); }
+            await delay(6000);
+          }
+          process.exitCode=1;
+          JS
+      - name: Browser checks against GitHub Pages and Cloudflare
+        env:
+          THUMB_PAGE: https://sarumarugouki.github.io/thumb-battle/
+        run: node --test test/invite-v44.cjs

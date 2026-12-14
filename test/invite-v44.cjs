@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const base = 'http://127.0.0.1:8080/';
+const base = process.env.THUMB_PAGE || 'http://127.0.0.1:8080/';
 const sizes = [[375,490],[375,667],[375,812],[390,844],[430,932],[1280,800]];
 test('normal and direct invitation routes at all requested sizes', async t => {
   const browser = await chromium.launch();
@@ -130,4 +130,9 @@ test('copy, share and fallback; 4-, 3- and 2-player complete matches', {timeout:
   }
   await host.locator('#online-leave').click();
   await host.getByText('退出しました。',{exact:true}).waitFor();
+  const ended = await browser.newPage();
+  await ended.goto(url);
+  await ended.locator('#invite-name').fill('Late guest');
+  await ended.locator('#invite-join').click();
+  await ended.locator('#invite-status').filter({hasText:'ルームが見つかりません'}).waitFor();
 });
