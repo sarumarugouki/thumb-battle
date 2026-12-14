@@ -120,7 +120,7 @@ export class Room extends DurableObject {
       const tokenHash = await hash(secret);
       this.room ??= createRoom(code, Date.now());
       if (!addPlayer(this.room, { id, name, tokenHash }, Date.now())) {
-        return json({ error: 'closed' }, 409);
+        return json({ error: 'closed', reason: this.room.phase === 'lobby' ? 'full' : 'started' }, 409);
       }
       await this.persist();
       this.broadcast();
