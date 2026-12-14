@@ -1,0 +1,27 @@
+name: Verify v4.4 invite flow
+on:
+  push:
+    branches: [verify/ver4.4]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save playwright wrangler@4.172.1
+      - run: npx playwright install --with-deps chromium
+      - name: Test invitation and matches
+        shell: bash
+        run: |
+          node --test test/game.test.mjs
+          node --check online-v44.mjs
+          npx wrangler dev --local --port 8787 --var ALLOWED_ORIGINS:http://127.0.0.1:8080 > /tmp/thumb-worker.log 2>&1 &
+          python3 -m http.server 8080 --bind 127.0.0.1 >/tmp/thumb-page.log 2>&1 &
+          trap 'cat /tmp/thumb-worker.log' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:8787/health
+          node --test test/invite-v44.cjs
