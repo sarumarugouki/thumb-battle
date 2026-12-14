@@ -4,22 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#10151c">
-  <title>THUMB BATTLE Ver.4.3</title>
-  <link rel="stylesheet" href="./online-v43.css">
+  <title>THUMB BATTLE Ver.4.4</title>
+  <link rel="stylesheet" href="./online-v44.css">
 </head>
 <body>
 <main id="app">
-  <section id="title-screen" aria-labelledby="game-title">
+  <section id="title-screen" hidden aria-labelledby="game-title">
     <div class="title-card">
       <div id="title-art" class="arena" aria-hidden="true"></div>
       <div class="title-content">
         <h1 id="game-title" tabindex="-1">THUMB <span>BATTLE</span></h1>
-        <p class="version">Ver.4.3</p>
+        <p class="version">Ver.4.4</p>
         <fieldset id="game-modes">
           <legend>対戦モード</legend>
           <div class="mode-options">
-            <label><input type="radio" name="mode" id="mode-pc" value="pc" checked><span>COM対戦</span></label>
-            <label><input type="radio" name="mode" id="mode-online" value="online"><span>オンライン対戦</span></label>
+            <label><input type="radio" name="mode" id="mode-pc" value="pc" checked><span><strong>COM対戦</strong><small>1人で気軽に遊ぶ</small></span></label>
+            <label><input type="radio" name="mode" id="mode-online" value="online"><span><strong>友達と対戦</strong><small>2〜4人で一緒に遊ぶ</small></span></label>
           </div>
         </fieldset>
         <div id="difficulty" class="setting-row">
@@ -32,6 +32,24 @@
         </div>
         <label class="sound-toggle"><input type="checkbox" id="title-sound" checked> <span>音声 <span id="title-sound-state">ON</span></span></label>
         <button type="button" id="start-game" class="primary">ゲームスタート</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="invite-screen" hidden aria-labelledby="invite-heading">
+    <div class="title-card">
+      <div class="title-content">
+        <p class="invite-logo">THUMB <span>BATTLE</span></p>
+        <h1 id="invite-heading" tabindex="-1">対戦に招待されました！</h1>
+        <p class="invite-description">友達と指スマで勝負しよう！</p>
+        <p class="invite-code">ルームコード <strong id="invite-code"></strong></p>
+        <form id="invite-entry">
+          <label for="invite-name">プレイヤー名</label>
+          <input id="invite-name" autocomplete="nickname" maxlength="40" placeholder="20文字まで" required>
+          <button type="submit" id="invite-join" class="primary" disabled>対戦に参加する</button>
+        </form>
+        <p id="invite-status" class="entry-status" role="status"></p>
+        <button type="button" id="invite-back">タイトルへ戻る</button>
       </div>
     </div>
   </section>
@@ -79,25 +97,37 @@
       </div>
     </section>
 
-    <section id="online-mode" aria-label="オンライン対戦" hidden>
+    <section id="online-mode" aria-label="友達と対戦" hidden>
       <div id="online-landing">
-        <h1>オンライン対戦</h1>
+        <h1>友達と対戦</h1>
         <form id="online-entry">
           <label for="online-name">プレイヤー名</label>
           <input id="online-name" autocomplete="nickname" maxlength="40" placeholder="20文字まで" required>
-          <button type="button" id="online-create">ルームを作る</button>
-          <label for="online-code">招待コード</label>
-          <div class="online-actions">
-            <input id="online-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6桁の数字">
-            <button type="submit" id="online-join">参加する</button>
+          <div class="entry-option">
+            <h2>新しいルーム</h2>
+            <button type="button" id="online-create" class="primary">ルームを作る</button>
+          </div>
+          <div class="entry-option">
+            <h2>ルームコードで参加</h2>
+            <label for="online-code">ルームコード（6桁）</label>
+            <div class="online-actions">
+              <input id="online-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="6桁の数字">
+              <button type="submit" id="online-join">対戦に参加する</button>
+            </div>
           </div>
         </form>
       </div>
       <p id="online-status" role="status"></p>
       <div id="online-room" hidden>
+        <div id="online-waiting" hidden>
+          <h2 tabindex="-1" id="online-waiting-title">対戦開始までお待ちください</h2>
+          <p id="online-player-count" role="status"></p>
+          <p id="online-waiting-hint" hidden>ホストが対戦を開始するとゲームが始まります</p>
+        </div>
         <div id="online-invite">
+          <p><strong>ルームコード <span id="online-room-code"></span></strong></p>
           <div class="online-actions">
-            <strong>招待コード <span id="online-room-code"></span></strong>
+            <button type="button" id="online-share" class="primary">友達を招待</button>
             <button type="button" id="online-copy">招待URLをコピー</button>
           </div>
           <input id="online-invite-url" aria-label="招待URL" readonly hidden>
@@ -147,6 +177,6 @@
   <button type="button" id="reset">最初からやり直す</button>
 </dialog>
 <script src="./pc-v43.js"></script>
-<script type="module" src="./online-v43.mjs"></script>
+<script type="module" src="./online-v44.mjs"></script>
 </body>
 </html>
