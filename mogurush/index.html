@@ -45,7 +45,8 @@ oval(0,1,41,40,f,true);oval(-9,-23,15,6,'#ffffff25');oval(0,15,29,21,'#ffdfae');
 for(let d of [-1,1]){oval(d*26,6,7,4,'#ef9780');oval(d*15,-5,5,h?1:7,'#281a14');if(!h)oval(d*15-1,-7,2,2,'white');let X=d*(a?43:29),Y=a?-12:28;oval(X,Y,12,10,'#edb480',true);for(let j=-1;j<=1;j++)oval(X+5*j,Y-3,1.4,4,'ivory')}
 oval(0,5,10,7,'#d7685d',true);oval(-3,3,3,2,'pink');oval(0,20,6,a?7:3,'#643527');if(b)txt('👑',0,-42,38);c.restore()}
 function pos(o){let [x,y]=holes[o.i];return [x,y-32+Math.max(0,1-Math.min((t-o.start)/.12,(o.end-t)/.15))*(o.b?108:80)+(t-o.tap<.075?7:0)]}
-const flightTime=3.2;
+const flightTime=3.2, sprintStart=35, boost=1.25;
+const sprint=()=>phase===3&&t>=sprintStart;
 function launch(x,y){
  const angle=(15+Math.random()*60)*Math.PI/180,speed=330+Math.random()*95;
  air.push({x,y,start:t,vx:Math.cos(angle)*speed*(Math.random()<.5?-1:1),vy:Math.sin(angle)*speed*(Math.random()<.72?-1:1)});
@@ -55,7 +56,7 @@ function reflect(p,v,dt,size){
  return [56+Math.min(z,2*span-z),z<span?v:-v];
 }
 function fly(o){
- const age=t-o.start,[x,vx]=reflect(o.x,o.vx,age,450),[y,vy]=reflect(o.y,o.vy,age,468);
+ const age=t-o.start+(boost-1)*Math.max(0,t-Math.max(o.start,sprintStart)),[x,vx]=reflect(o.x,o.vx,age,450),[y,vy]=reflect(o.y,o.vy,age,468);
  return [x,y,vx,vy];
 }
 function jet(o){
@@ -76,7 +77,7 @@ function jet(o){
 function spawn(b=false){let free=holes.map((_,i)=>i).filter(i=>!m.some(o=>o.i===i)&&(!b||i!==prev));if(!free.length)return;let i=free[Math.floor(Math.random()*free.length)],end=t+(b?1.02+Math.random()*.22:[1.28,.82,.88,1.16][phase]);m.push({i,start:t,end,b,tap:-1});if(b){prev=i;bossAt=end+.22+Math.random()*.3}}
 function hud(){
 $('score').textContent=score;$('time').textContent=(40-t).toFixed(1);$('bar').value=40-t;$('count').textContent=n+' ×'+mult(n);let k=rates.filter(r=>r[0]>n).pop();$('next').textContent=k?'あと'+(k[0]-n)+'回で'+k[1]+'倍':'🔥 MAX ×5';
-$('stage').textContent=names[phase]+(phase===2?(hp?'　あと'+hp+'回':'　撃破！'):phase===3?'　追撃 '+airHits+'回':'')}
+$('stage').textContent=(sprint()?'🔥 ラストスパート！':names[phase])+(phase===2?(hp?'　あと'+hp+'回':'　撃破！'):phase===3?'　追撃 '+airHits+'回':'')}
 function reset(){if(n){miss++;note='COMBO BREAK';until=t+.5}n=0;hud()}
 function add(base,x,y){let old=mult(n);n++;hit++;max=Math.max(max,n);let k=mult(n),v=base*k;score+=v;if(k>old){note=n+' COMBO！ ×'+k;until=t+.9}fx.push({x,y,v,start:t});beep(k>old?850:base===50?160:base===500?760:380+n*3);hud()}
 cv.onpointerdown=e=>{e.preventDefault();if(mode!==1||delay>0)return;let r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*450/r.width,y=(e.clientY-r.top)*468/r.height;
@@ -88,11 +89,13 @@ m.splice(m.indexOf(o),1);return}}
 reset();beep(80);fx.push({x,y,v:0,start:t})};
 function step(dt){
 if(delay>0){delay=Math.max(0,delay-dt);if(!delay&&phase===2)for(let i=0;i<3;i++)spawn();return}
-t+=dt;if(t>=40){t=40;mode=3;hud();best=Math.max(best,score);try{localStorage.setItem('mogurush_v12',best)}catch{}$('best').textContent='🏆 '+best;show(score.toLocaleString()+' 点',hit+'ヒット　最大'+max+'コンボ<br>ボス '+(hp?20-hp+' / 20':'撃破！')+'　空中追撃 '+airHits+'回<br>コンボ切れ '+miss+'回','もう一度！');beep(500,.4);return}
+const before=t;t+=dt;
+if(before<sprintStart&&sprint()){spawnAt=t;beep(990,.35)}
+if(t>=40){t=40;mode=3;hud();best=Math.max(best,score);try{localStorage.setItem('mogurush_v12',best)}catch{}$('best').textContent='🏆 '+best;show(score.toLocaleString()+' 点',hit+'ヒット　最大'+max+'コンボ<br>ボス '+(hp?20-hp+' / 20':'撃破！')+'　空中追撃 '+airHits+'回<br>コンボ切れ '+miss+'回','もう一度！');beep(500,.4);return}
 if(t>=10*(phase+1)){phase++;t=phase*10;m=[];air=[];fx=[];until=0;delay=1.15;spawnAt=t;bossAt=t+.15;beep([0,610,130,880][phase],.45);hud();return}
 m=m.filter(o=>{if(t<o.end)return true;if(phase!==2)reset();return false});air=air.filter(o=>t-o.start<flightTime);fx=fx.filter(o=>t-o.start<.56);
 if(phase===2&&hp&&t>=bossAt&&!m.some(o=>o.b))spawn(true);
-if(t>=spawnAt){spawn();spawnAt=t+[.78,.39,.19,.61][phase]}hud()}
+if(t>=spawnAt){spawn();spawnAt=t+(sprint()?0.30:[.78,.39,.19,.61][phase])}hud()}
 function draw(){
 let bg=c.createLinearGradient(0,0,0,468);['#87daf3','#e8f8d2','#a8dc69','#59b552'].forEach((v,i)=>bg.addColorStop([0,.195,.196,1][i],v));c.fillStyle=bg;c.fillRect(0,0,450,468);
 oval(380,40,26,26,'#ffe171');for(let x of [60,280]){oval(x,42,42,13,'white');oval(x,33,22,16,'white')}
@@ -105,7 +108,9 @@ air.forEach(jet);
 for(let o of air){let [x,y]=fly(o);c.save();c.globalAlpha=Math.min(1,.35+Math.max(0,flightTime-t+o.start)*2);mole(x,y,false,true);txt('★',x-37,y-36,21);c.restore()}
 for(let o of fx){let u=(t-o.start)/.56;c.globalAlpha=Math.max(0,1-u);txt(o.v?'+'+o.v:'MISS',Math.min(379,Math.max(71,o.x)),o.y-u*60,24,o.v?'#fff789':'#ff8b7a');c.globalAlpha=1}
 if(phase===2){txt(hp?'BOSS':'撃破！',61,26,20);for(let i=0;i<20;i++){c.fillStyle=i<hp?'#f44c38':'#694b40';c.fillRect(118+i*15,17,13,18)}}
-if(until>t)txt(note,225,phase===2?58:32,24);
+const rushPop=sprint()&&t<sprintStart+1.15;
+if(rushPop)txt('スピードUP！ 出現ペース約2倍！',225,29,25+3*Math.sin((t-sprintStart)*12),'#ffde44');
+if(until>t)txt(note,225,phase===2||rushPop?61:32,24);
 if(delay>0){c.save();c.translate(225,230);c.rotate(-.09);c.globalAlpha=Math.min(1,delay*5,(1.15-delay)*6);c.fillStyle='#10332bed';c.fillRect(-260,-62,520,124);txt(names[phase],0,-13,43,['','#ffe34a','#ff856c','#86edff'][phase]);txt(['','見逃すな！','王冠を探して20回たたけ！','跳ね返るモグラをもう一度タップ！'][phase],0,33,18,'white');c.restore()}}
 const intro=$('msg').innerHTML;
 $('home').onclick=()=>{
