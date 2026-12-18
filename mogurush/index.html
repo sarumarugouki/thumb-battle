@@ -97,8 +97,7 @@ m=m.filter(o=>{if(t<o.end)return true;if(phase!==2)reset();return false});air=ai
 if(phase===2&&hp&&t>=bossAt&&!m.some(o=>o.b))spawn(true);
 if(t>=spawnAt){
  spawn();
- if(phase===1)spawn();
- spawnAt=t+(sprint()?0.25:[.78,.70,.19,1.05][phase]);
+ spawnAt=t+(sprint()?0.25:[.78,.30,.19,1.05][phase]);
 }hud()}
 function draw(){
 let bg=c.createLinearGradient(0,0,0,468);['#87daf3','#e8f8d2','#a8dc69','#59b552'].forEach((v,i)=>bg.addColorStop([0,.195,.196,1][i],v));c.fillStyle=bg;c.fillRect(0,0,450,468);
@@ -113,7 +112,7 @@ for(let o of air){let [x,y]=fly(o);c.save();c.globalAlpha=Math.min(1,.35+Math.ma
 for(let o of fx){let u=(t-o.start)/.56;c.globalAlpha=Math.max(0,1-u);txt(o.v?'+'+o.v:'MISS',Math.min(379,Math.max(71,o.x)),o.y-u*60,24,o.v?'#fff789':'#ff8b7a');c.globalAlpha=1}
 if(phase===2){txt(hp?'BOSS':'撃破！',61,26,20);for(let i=0;i<20;i++){c.fillStyle=i<hp?'#f44c38':'#694b40';c.fillRect(118+i*15,17,13,18)}}
 if(until>t)txt(note,225,phase===2?61:32,24);
-if(delay>0){c.save();c.translate(225,230);c.rotate(-.09);c.globalAlpha=Math.min(1,delay*5,(1.15-delay)*6);c.fillStyle='#10332bed';c.fillRect(-260,-62,520,124);txt(names[phase],0,-13,43,['','#ffe34a','#ff856c','#86edff'][phase]);txt(['','2匹同時に出るぞ！','王冠を探して20回たたけ！','跳ね返るモグラをもう一度タップ！'][phase],0,33,18,'white');c.restore()}}
+if(delay>0){c.save();c.translate(225,230);c.rotate(-.09);c.globalAlpha=Math.min(1,delay*5,(1.15-delay)*6);c.fillStyle='#10332bed';c.fillRect(-260,-62,520,124);txt(names[phase],0,-13,43,['','#ffe34a','#ff856c','#86edff'][phase]);txt(['','次々に出てくるぞ！','王冠を探して20回たたけ！','跳ね返るモグラをもう一度タップ！'][phase],0,33,18,'white');c.restore()}}
 const intro=$('msg').innerHTML;
 $('home').onclick=()=>{
  mode=t=phase=score=n=max=airHits=miss=hit=delay=until=spawnAt=bossAt=0;hp=20;prev=-1;m=[];air=[];fx=[];
