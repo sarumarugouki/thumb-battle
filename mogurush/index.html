@@ -21,8 +21,8 @@ footer{margin:14px 0;color:#ffdc65;font-size:12px}small{color:#bbdfca}
 @media(max-width:360px){article{padding:8px 3px}p{margin:5px 0 9px;line-height:1.5}#go{padding:6px}}
 </style>
 <main><header>モグラッシュ！<button id="sound">♪ 音 ON</button></header>
-<section><div>SCORE<b id="score">0</b></div><div>TIME<b id="time">40.0</b></div><div>COMBO<b id="count">0 ×1</b></div></section>
-<progress id="bar" max="40" value="40"></progress><h3 id="stage">40秒間のスコアアタック</h3>
+<section><div>SCORE<b id="score">0</b></div><div>TIME<b id="time">45.0</b></div><div>COMBO<b id="count">0 ×1</b></div></section>
+<progress id="bar" max="45" value="45"></progress><h3 id="stage">45秒間のスコアアタック</h3>
 <div id="field"><canvas width="900" height="936" id="game"></canvas>
 <aside id="cover"><article><h1 id="title">モグラッシュ！</h1><p id="msg">連続ヒットで得点が最大5倍！<br>王冠のボスは合計20回で撃破<br>壁で跳ね返るモグラを空中で追撃！</p><button id="go">スタート！</button><button id="home" hidden>最初に戻る</button></article></aside></div>
 <footer><span id="best"></span><span id="next">5コンボで1.5倍</span><button id="pause">Ⅱ 停止</button></footer>
@@ -45,7 +45,7 @@ oval(0,1,41,40,f,true);oval(-9,-23,15,6,'#ffffff25');oval(0,15,29,21,'#ffdfae');
 for(let d of [-1,1]){oval(d*26,6,7,4,'#ef9780');oval(d*15,-5,5,h?1:7,'#281a14');if(!h)oval(d*15-1,-7,2,2,'white');let X=d*(a?43:29),Y=a?-12:28;oval(X,Y,12,10,'#edb480',true);for(let j=-1;j<=1;j++)oval(X+5*j,Y-3,1.4,4,'ivory')}
 oval(0,5,10,7,'#d7685d',true);oval(-3,3,3,2,'pink');oval(0,20,6,a?7:3,'#643527');if(b)txt('👑',0,-42,38);c.restore()}
 function pos(o){let [x,y]=holes[o.i];return [x,y-32+Math.max(0,1-Math.min((t-o.start)/.12,(o.end-t)/.15))*(o.b?108:80)+(t-o.tap<.075?7:0)]}
-const flightTime=3.2, sprintStart=35, boost=1.25;
+const flightTime=3.2, sprintStart=35, boost=1.6, duration=sprintStart+10;
 const sprint=()=>phase===3&&t>=sprintStart;
 function launch(x,y){
  const angle=(15+Math.random()*60)*Math.PI/180,speed=330+Math.random()*95;
@@ -76,7 +76,7 @@ function jet(o){
 }
 function spawn(b=false){let free=holes.map((_,i)=>i).filter(i=>!m.some(o=>o.i===i)&&(!b||i!==prev));if(!free.length)return;let i=free[Math.floor(Math.random()*free.length)],end=t+(b?1.02+Math.random()*.22:[1.28,.82,.88,1.16][phase]);m.push({i,start:t,end,b,tap:-1});if(b){prev=i;bossAt=end+.22+Math.random()*.3}}
 function hud(){
-$('score').textContent=score;$('time').textContent=(40-t).toFixed(1);$('bar').value=40-t;$('count').textContent=n+' ×'+mult(n);let k=rates.filter(r=>r[0]>n).pop();$('next').textContent=k?'あと'+(k[0]-n)+'回で'+k[1]+'倍':'🔥 MAX ×5';
+$('score').textContent=score;$('time').textContent=(duration-t).toFixed(1);$('bar').value=duration-t;$('count').textContent=n+' ×'+mult(n);let k=rates.filter(r=>r[0]>n).pop();$('next').textContent=k?'あと'+(k[0]-n)+'回で'+k[1]+'倍':'🔥 MAX ×5';
 $('stage').textContent=(sprint()?'🔥 ラストスパート！':names[phase])+(phase===2?(hp?'　あと'+hp+'回':'　撃破！'):phase===3?'　追撃 '+airHits+'回':'')}
 function reset(){if(n){miss++;note='COMBO BREAK';until=t+.5}n=0;hud()}
 function add(base,x,y){let old=mult(n);n++;hit++;max=Math.max(max,n);let k=mult(n),v=base*k;score+=v;if(k>old){note=n+' COMBO！ ×'+k;until=t+.9}fx.push({x,y,v,start:t});beep(k>old?850:base===50?160:base===500?760:380+n*3);hud()}
@@ -91,8 +91,8 @@ function step(dt){
 if(delay>0){delay=Math.max(0,delay-dt);if(!delay&&phase===2)for(let i=0;i<3;i++)spawn();return}
 const before=t;t+=dt;
 if(before<sprintStart&&sprint()){spawnAt=t;beep(990,.35)}
-if(t>=40){t=40;mode=3;hud();best=Math.max(best,score);try{localStorage.setItem('mogurush_v12',best)}catch{}$('best').textContent='🏆 '+best;show(score.toLocaleString()+' 点',hit+'ヒット　最大'+max+'コンボ<br>ボス '+(hp?20-hp+' / 20':'撃破！')+'　空中追撃 '+airHits+'回<br>コンボ切れ '+miss+'回','もう一度！');beep(500,.4);return}
-if(t>=10*(phase+1)){phase++;t=phase*10;m=[];air=[];fx=[];until=0;delay=1.15;spawnAt=t;bossAt=t+.15;beep([0,610,130,880][phase],.45);hud();return}
+if(t>=duration){t=duration;mode=3;hud();best=Math.max(best,score);try{localStorage.setItem('mogurush_v12',best)}catch{}$('best').textContent='🏆 '+best;show(score.toLocaleString()+' 点',hit+'ヒット　最大'+max+'コンボ<br>ボス '+(hp?20-hp+' / 20':'撃破！')+'　空中追撃 '+airHits+'回<br>コンボ切れ '+miss+'回','もう一度！');beep(500,.4);return}
+if(phase<3&&t>=10*(phase+1)){phase++;t=phase*10;m=[];air=[];fx=[];until=0;delay=1.15;spawnAt=t;bossAt=t+.15;beep([0,610,130,880][phase],.45);hud();return}
 m=m.filter(o=>{if(t<o.end)return true;if(phase!==2)reset();return false});air=air.filter(o=>t-o.start<flightTime);fx=fx.filter(o=>t-o.start<.56);
 if(phase===2&&hp&&t>=bossAt&&!m.some(o=>o.b))spawn(true);
 if(t>=spawnAt){spawn();spawnAt=t+(sprint()?0.30:[.78,.39,.19,.61][phase])}hud()}
@@ -115,13 +115,13 @@ if(delay>0){c.save();c.translate(225,230);c.rotate(-.09);c.globalAlpha=Math.min(
 const intro=$('msg').innerHTML;
 $('home').onclick=()=>{
  mode=t=phase=score=n=max=airHits=miss=hit=delay=until=spawnAt=bossAt=0;hp=20;prev=-1;m=[];air=[];fx=[];
- hud();$('stage').textContent='40秒間のスコアアタック';show('モグラッシュ！',intro,'スタート！');
+ hud();$('stage').textContent='45秒間のスコアアタック';show('モグラッシュ！',intro,'スタート！');
 };
 function show(title,msg,button){$('home').hidden=mode!==3;$('cover').style.display='grid';$('title').textContent=title;$('msg').innerHTML=msg;$('go').textContent=button}
 $('go').onclick=()=>{try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();audio.resume()}catch{}
 if(mode!==2){t=phase=score=n=max=airHits=miss=hit=delay=until=spawnAt=0;hp=20;prev=-1;m=[];air=[];fx=[];beep(440);step(0)}
 mode=1;last=performance.now();$('cover').style.display='none';$('pause').textContent='Ⅱ 停止'};
-$('pause').onclick=()=>{if(mode===2)return $('go').click();if(mode!==1)return;mode=2;show('ひとやすみ','残り '+(40-t).toFixed(1)+' 秒','つづける');$('pause').textContent='▶ 再開'};
+$('pause').onclick=()=>{if(mode===2)return $('go').click();if(mode!==1)return;mode=2;show('ひとやすみ','残り '+(duration-t).toFixed(1)+' 秒','つづける');$('pause').textContent='▶ 再開'};
 document.onvisibilitychange=()=>{if(document.hidden&&mode===1)$('pause').click()};
 function loop(now){if(mode===1)step(Math.max(0,Math.min(.1,(now-last)/1000)));last=now;draw();requestAnimationFrame(loop)}requestAnimationFrame(loop)
 </script></html>
